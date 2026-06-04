@@ -10,17 +10,17 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from pipeline.intent_extractor import IntentExtractor
 from pipeline.system_designer import SystemDesigner
 from pipeline.schema_generator import SchemaGenerator
-from validators.consistency import validate_schemas
+from validators.consistency import check_cross_layer_consistency
+from validators.validation_engine import ValidationEngine
 from repair.engine import RepairEngine
+from runtime.simulator import ExecutionSimulator
 
-# Token Pricing for gemini-2.5-flash
+# Token Pricing for gemini-3.5-flash
 # Input: $0.075 per 1M tokens ($0.000000075 per token)
 # Output: $0.30 per 1M tokens ($0.0000003 per token)
 PRICE_INPUT_TOKEN = 0.075 / 1000000
 PRICE_OUTPUT_TOKEN = 0.30 / 1000000
-
-# Estimated average token size (1 token ~= 4 characters)
-CHAR_TO_TOKEN = 1 / 4.0
+CHAR_TO_TOKEN = 0.25
 
 EVAL_DATASET = [
     # --- 10 Production Prompts ---
@@ -135,14 +135,16 @@ class BenchmarkEvaluator:
         self.extractor = IntentExtractor()
         self.designer = SystemDesigner()
         self.generator = SchemaGenerator()
+        self.val_engine = ValidationEngine()
         self.repair_engine = RepairEngine()
+        self.simulator = ExecutionSimulator()
 
     def run_compilation(self, user_prompt: str) -> Dict[str, Any]:
         """
         Runs the full compiler pipeline and returns the output along with tracking metadata.
         """
         t_start = time.time()
-        retries = 0
+        repair_count = 0
         repair_used = False
         status = "success"
         failure_type = None
@@ -158,13 +160,15 @@ class BenchmarkEvaluator:
         if "error" in intent_res:
             return {
                 "success": False,
-                "latency": time.time() - t_start,
-                "retries": 0,
-                "repair_used": False,
+                "latency_ms": int((time.time() - t_start) * 1000),
+                "validation_failures": 1,
+                "repair_count": 0,
+                "runtime_failures": 0,
                 "status": "failed",
                 "failure_type": "intent_extraction_failed",
-                "errors": [{"category": "intent", "message": intent_res["error"], "severity": "error"}],
-                "cost": 0.0
+                "errors": [intent_res["error"]],
+                "cost": 0.0,
+                "repair_used": False
             }
         output_chars += len(json.dumps(intent_res))
 
@@ -173,13 +177,15 @@ class BenchmarkEvaluator:
         if "error" in design_res:
             return {
                 "success": False,
-                "latency": time.time() - t_start,
-                "retries": 0,
-                "repair_used": False,
+                "latency_ms": int((time.time() - t_start) * 1000),
+                "validation_failures": 1,
+                "repair_count": 0,
+                "runtime_failures": 0,
                 "status": "failed",
                 "failure_type": "system_design_failed",
-                "errors": [{"category": "design", "message": design_res["error"], "severity": "error"}],
-                "cost": 0.0
+                "errors": [design_res["error"]],
+                "cost": 0.0,
+                "repair_used": False
             }
         input_chars += len(json.dumps(intent_res))
         output_chars += len(json.dumps(design_res))
@@ -189,57 +195,71 @@ class BenchmarkEvaluator:
         if "error" in schemas_res:
             return {
                 "success": False,
-                "latency": time.time() - t_start,
-                "retries": 0,
-                "repair_used": False,
+                "latency_ms": int((time.time() - t_start) * 1000),
+                "validation_failures": 1,
+                "repair_count": 0,
+                "runtime_failures": 0,
                 "status": "failed",
                 "failure_type": "schema_generation_failed",
-                "errors": [{"category": "schema", "message": schemas_res["error"], "severity": "error"}],
-                "cost": 0.0
+                "errors": [schemas_res["error"]],
+                "cost": 0.0,
+                "repair_used": False
             }
         input_chars += len(json.dumps(design_res))
         output_chars += len(json.dumps(schemas_res))
 
-        # 4. Consistency Verification & Repair Engine
-        validation_errors = validate_schemas(schemas_res)
-        critical_errors = [e for e in validation_errors if e["severity"] == "error"]
+        # 4 & 5. Consistency Validation Engine
+        validation_report = self.val_engine.validate(schemas_res)
+        validation_failures_initial = len(validation_report.get("errors", []))
 
         final_schemas = schemas_res
-        if critical_errors:
+        
+        # Stage 6: Targeted Repair Engine
+        if validation_report["status"] == "failed":
             repair_used = True
-            # Log initial inputs for repair
             input_chars += len(json.dumps(intent_res)) + len(json.dumps(design_res)) + len(json.dumps(schemas_res))
             
-            repair_res = self.repair_engine.repair(intent_res, design_res, schemas_res, validation_errors)
-            retries = repair_res["attempts"]
+            repair_res = self.repair_engine.repair(intent_res, design_res, schemas_res, validation_report)
+            repair_count = len(repair_res["repair_actions"])
             final_schemas = repair_res["repaired_schemas"]
-            error_list = repair_res["errors"]
             
+            # Revalidate
+            validation_report = self.val_engine.validate(final_schemas)
             output_chars += len(json.dumps(final_schemas))
             
-            if not repair_res["success"]:
+            if not repair_res["repaired"]:
                 status = "failed"
-                failure_type = "repair_exhausted"
+                failure_type = "repair_failed"
             else:
                 status = "repaired"
-        else:
-            error_list = validation_errors
 
-        # Token cost calculation
+        # Stage 7: Execution Simulation
+        simulation_report = self.simulator.simulate(final_schemas)
+        runtime_failures = len(simulation_report.get("failed_modules", []))
+        
+        if not simulation_report["runtime_valid"]:
+            status = "failed"
+            failure_type = "simulation_failed"
+
+        success = (status in ["success", "repaired"]) and simulation_report["runtime_valid"]
+
+        # Cost calculation
         input_tokens = input_chars * CHAR_TO_TOKEN
         output_tokens = output_chars * CHAR_TO_TOKEN
         token_cost = (input_tokens * PRICE_INPUT_TOKEN) + (output_tokens * PRICE_OUTPUT_TOKEN)
 
-        latency = time.time() - t_start
+        latency_ms = int((time.time() - t_start) * 1000)
 
         return {
-            "success": status in ["success", "repaired"],
+            "success": success,
+            "latency_ms": latency_ms,
+            "validation_failures": validation_failures_initial,
+            "repair_count": repair_count,
+            "runtime_failures": runtime_failures,
             "status": status,
-            "latency": latency,
-            "retries": retries,
             "repair_used": repair_used,
             "failure_type": failure_type,
-            "errors": error_list,
+            "errors": validation_report.get("errors", []),
             "cost": token_cost,
             "schemas": final_schemas
         }
@@ -253,10 +273,12 @@ class BenchmarkEvaluator:
             "total": 0,
             "success": 0,
             "failed": 0,
-            "total_latency": 0.0,
+            "total_latency_ms": 0,
             "total_retries": 0,
             "total_cost": 0.0,
-            "repair_triggers": 0
+            "repair_triggers": 0,
+            "total_validation_failures": 0,
+            "total_runtime_failures": 0
         }
 
         dataset_to_run = EVAL_DATASET[:limit]
@@ -271,9 +293,12 @@ class BenchmarkEvaluator:
             else:
                 metrics["failed"] += 1
 
-            metrics["total_latency"] += comp_res["latency"]
-            metrics["total_retries"] += comp_res["retries"]
+            metrics["total_latency_ms"] += comp_res["latency_ms"]
+            metrics["total_retries"] += comp_res["repair_count"]
             metrics["total_cost"] += comp_res["cost"]
+            metrics["total_validation_failures"] += comp_res["validation_failures"]
+            metrics["total_runtime_failures"] += comp_res["runtime_failures"]
+            
             if comp_res["repair_used"]:
                 metrics["repair_triggers"] += 1
 
@@ -283,17 +308,17 @@ class BenchmarkEvaluator:
                 "prompt": item["prompt"],
                 "success": comp_res["success"],
                 "status": comp_res["status"],
-                "latency": comp_res["latency"],
-                "retries": comp_res["retries"],
-                "repair_used": comp_res["repair_used"],
+                "latency_ms": comp_res["latency_ms"],
+                "validation_failures": comp_res["validation_failures"],
+                "repair_count": comp_res["repair_count"],
+                "runtime_failures": comp_res["runtime_failures"],
                 "cost": comp_res["cost"],
-                "errors_count": len(comp_res["errors"]),
                 "failure_type": comp_res["failure_type"]
             }
             results.append(item_result)
 
         # Averages
-        metrics["avg_latency"] = metrics["total_latency"] / metrics["total"] if metrics["total"] > 0 else 0
+        metrics["avg_latency_ms"] = metrics["total_latency_ms"] / metrics["total"] if metrics["total"] > 0 else 0
         metrics["avg_retries"] = metrics["total_retries"] / metrics["total"] if metrics["total"] > 0 else 0
         metrics["success_rate"] = (metrics["success"] / metrics["total"]) * 100 if metrics["total"] > 0 else 0
 
@@ -311,7 +336,7 @@ class BenchmarkEvaluator:
 
         print("\n=== BENCHMARK COMPLETED ===")
         print(f"Success Rate: {metrics['success_rate']:.1f}%")
-        print(f"Average Latency: {metrics['avg_latency']:.2f} seconds")
+        print(f"Average Latency: {metrics['avg_latency_ms'] / 1000.0:.2f} seconds")
         print(f"Total Token Costs: ${metrics['total_cost']:.5f}")
         print(f"Report written to: {report_path}")
 

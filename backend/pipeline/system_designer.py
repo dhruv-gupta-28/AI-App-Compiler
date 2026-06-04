@@ -19,9 +19,12 @@ class SystemDesigner:
 You are a Software Architect.
 
 Convert the provided intent data into a System Design configuration.
-Define the entities (with fields and relationships), user roles, and operational flows needed to satisfy the requirements.
-
-Ensure relations between entities are represented by setting type="relation" and related_to="TargetEntityName" (e.g. if a Contact belongs to a User, the Contact has a field named 'owner_id' with type='relation' and related_to='User').
+You must generate:
+1. entities: relational database models (with fields and relationship settings like type="relation" and related_to="TargetEntityName").
+2. roles: user authorization roles list.
+3. flows: step-by-step user operational workflows.
+4. modules: logical code boundaries or functional areas (e.g. "AuthModule", "ContactModule", "BillingModule").
+5. permissions: access permissions list linking resources and actions.
 
 Intent Data:
 {json.dumps(intent_data, indent=2)}
@@ -30,7 +33,7 @@ Intent Data:
             from pipeline.utils import generate_content_with_retry
             response = generate_content_with_retry(
                 client=client,
-                model="gemini-3.5-flash",
+                model="gemini-2.5-flash",
                 contents=prompt,
                 config={
                     "response_mime_type": "application/json",

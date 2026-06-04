@@ -1,14 +1,16 @@
 {
-  "timestamp": "1780577694.7475476",
+  "timestamp": "1780580039.920251",
   "summary_metrics": {
     "total": 3,
     "success": 0,
     "failed": 3,
-    "total_latency": 169.69686484336853,
+    "total_latency_ms": 151461,
     "total_retries": 0,
     "total_cost": 0.0,
     "repair_triggers": 0,
-    "avg_latency": 56.56562161445618,
+    "total_validation_failures": 3,
+    "total_runtime_failures": 0,
+    "avg_latency_ms": 50487.0,
     "avg_retries": 0.0,
     "success_rate": 0.0
   },
@@ -19,12 +21,12 @@
       "prompt": "Build a CRM with login, contacts, dashboard, role-based access, and premium plan with payments. Admins can see analytics.",
       "success": false,
       "status": "failed",
-      "latency": 72.57869458198547,
-      "retries": 0,
-      "repair_used": false,
+      "latency_ms": 50188,
+      "validation_failures": 1,
+      "repair_count": 0,
+      "runtime_failures": 0,
       "cost": 0.0,
-      "errors_count": 1,
-      "failure_type": "schema_generation_failed"
+      "failure_type": "intent_extraction_failed"
     },
     {
       "id": "prod-2",
@@ -32,11 +34,11 @@
       "prompt": "Build a Task Management App with boards, tasks, descriptions, assignments, due dates, statuses (Todo, Doing, Done), and Team Lead role that can assign tasks.",
       "success": false,
       "status": "failed",
-      "latency": 49.17945432662964,
-      "retries": 0,
-      "repair_used": false,
+      "latency_ms": 50093,
+      "validation_failures": 1,
+      "repair_count": 0,
+      "runtime_failures": 0,
       "cost": 0.0,
-      "errors_count": 1,
       "failure_type": "intent_extraction_failed"
     },
     {
@@ -45,11 +47,11 @@
       "prompt": "Build an E-Commerce system with products (name, price, stock, description), customer roles, orders, cart details, and merchant admin dashboard.",
       "success": false,
       "status": "failed",
-      "latency": 47.93871593475342,
-      "retries": 0,
-      "repair_used": false,
+      "latency_ms": 51180,
+      "validation_failures": 1,
+      "repair_count": 0,
+      "runtime_failures": 0,
       "cost": 0.0,
-      "errors_count": 1,
       "failure_type": "intent_extraction_failed"
     }
   ]

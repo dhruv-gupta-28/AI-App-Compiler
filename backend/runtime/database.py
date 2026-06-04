@@ -36,7 +36,7 @@ def init_database(db_schema: Dict[str, Any]):
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("PRAGMA foreign_keys = ON")
+    cursor.execute("PRAGMA foreign_keys = OFF")
 
     # 2. Build and run CREATE TABLE statements
     tables = db_schema.get("tables", [])
@@ -102,6 +102,32 @@ def init_database(db_schema: Dict[str, Any]):
     print(f"[Runtime DB] Dynamic database initialized with tables: {created_tables}")
 
 
+def map_seed_value(val: Any, col_type: str) -> Any:
+    if not isinstance(val, str):
+        return val
+    col_type_upper = col_type.upper()
+    if "INTEGER" in col_type_upper or "INT" in col_type_upper:
+        if val == "role-admin": return 1
+        if val == "role-user": return 2
+        if val == "role-manager": return 3
+        if val.startswith("usr-"):
+            try: return int(val.split("-")[1])
+            except: pass
+        if val.startswith("rec-"):
+            try: return int(val.split("-")[1])
+            except: pass
+        if val.startswith("ref-"):
+            try: return int(val.split("-")[1])
+            except: pass
+        # Fallback to extraction of any digits
+        digits = "".join([c for c in val if c.isdigit()])
+        if digits:
+            try: return int(digits)
+            except: pass
+        return 1
+    return val
+
+
 def seed_mock_data(conn, tables: List[Dict[str, Any]]):
     cursor = conn.cursor()
 
@@ -114,7 +140,6 @@ def seed_mock_data(conn, tables: List[Dict[str, Any]]):
     user_table = next((t for t in tables if t["name"].lower() == "user"), None)
 
     if role_table:
-        cols = [c["name"].lower() for c in role_table["columns"]]
         roles_to_seed = [
             {"id": "role-admin", "name": "Admin", "description": "Full Access"},
             {"id": "role-user", "name": "User", "description": "Standard Access"},
@@ -122,16 +147,17 @@ def seed_mock_data(conn, tables: List[Dict[str, Any]]):
         ]
         for r in roles_to_seed:
             row = {}
-            for col in cols:
-                if col in r:
-                    row[col] = r[col]
-            if "id" in row:
+            for col in role_table["columns"]:
+                c_name = col["name"]
+                c_name_lower = c_name.lower()
+                if c_name_lower in r:
+                    row[c_name] = map_seed_value(r[c_name_lower], col["type"])
+            if row:
                 fields = ", ".join(row.keys())
                 placeholders = ", ".join([f":{k}" for k in row.keys()])
                 cursor.execute(f"INSERT OR IGNORE INTO {role_table['name']} ({fields}) VALUES ({placeholders})", row)
 
     if user_table:
-        cols = [c["name"].lower() for c in user_table["columns"]]
         users_to_seed = [
             {"id": "usr-1", "username": "admin", "password_hash": "admin123", "email": "admin@example.com", "role_id": "role-admin", "created_at": str(datetime.datetime.now())},
             {"id": "usr-2", "username": "sales_guy", "password_hash": "sales123", "email": "sales@example.com", "role_id": "role-user", "created_at": str(datetime.datetime.now())},
@@ -139,12 +165,14 @@ def seed_mock_data(conn, tables: List[Dict[str, Any]]):
         ]
         for u in users_to_seed:
             row = {}
-            for col in cols:
-                if col in u:
-                    row[col] = u[col]
-                elif col == "password" or col == "password_hash":
-                    row[col] = "hashed_pw_123"
-            if "id" in row:
+            for col in user_table["columns"]:
+                c_name = col["name"]
+                c_name_lower = c_name.lower()
+                if c_name_lower in u:
+                    row[c_name] = map_seed_value(u[c_name_lower], col["type"])
+                elif c_name_lower == "password" or c_name_lower == "password_hash":
+                    row[c_name] = "hashed_pw_123"
+            if row:
                 fields = ", ".join(row.keys())
                 placeholders = ", ".join([f":{k}" for k in row.keys()])
                 cursor.execute(f"INSERT OR IGNORE INTO {user_table['name']} ({fields}) VALUES ({placeholders})", row)
@@ -180,11 +208,11 @@ def seed_mock_data(conn, tables: List[Dict[str, Any]]):
                     # Link to Users or Role if applicable
                     ref = col.get("references_table", "").lower()
                     if ref == "user":
-                        record[c_name] = f"usr-{i}"
+                        record[c_name] = map_seed_value(f"usr-{i}", col["type"])
                     elif ref == "role":
-                        record[c_name] = "role-user"
+                        record[c_name] = map_seed_value("role-user", col["type"])
                     else:
-                        record[c_name] = f"ref-{i}"
+                        record[c_name] = map_seed_value(f"ref-{i}", col["type"])
                 else:
                     # Generate semantic mock text
                     if c_name_lower in ["first_name", "firstname"]:

@@ -510,7 +510,7 @@
       <div class="brand-badge">Pipeline Runtime v1.0</div>
     </div>
     <div>
-      <span style="font-size: 0.85rem; color: var(--text-secondary)">Model Target: <strong>gemini-3.5-flash</strong></span>
+      <span style="font-size: 0.85rem; color: var(--text-secondary)">Model Target: <strong>gemini-2.5-flash</strong></span>
     </div>
   </header>
 
@@ -574,8 +574,16 @@
           <span id="stat-latency" style="font-weight: 600">0.0s</span>
         </div>
         <div style="display:flex; justify-content:space-between; margin-bottom: 6px; font-size: 0.82rem">
+          <span style="color: var(--text-secondary)">Validation Failures:</span>
+          <span id="stat-failures" style="font-weight: 600">0</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom: 6px; font-size: 0.82rem">
           <span style="color: var(--text-secondary)">Repair Attempts:</span>
           <span id="stat-retries" style="font-weight: 600">0</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom: 6px; font-size: 0.82rem">
+          <span style="color: var(--text-secondary)">Runtime Failures:</span>
+          <span id="stat-runtime" style="font-weight: 600">0</span>
         </div>
         <div style="display:flex; justify-content:space-between; font-size: 0.82rem">
           <span style="color: var(--text-secondary)">Estimated Cost:</span>
@@ -666,9 +674,10 @@
                 <th>ID</th>
                 <th>Category</th>
                 <th>Requirement Prompt Sample</th>
-                <th>Latency</th>
-                <th>Repairs</th>
-                <th>Cost</th>
+                <th>Latency (ms)</th>
+                <th>Validation Failures</th>
+                <th>Repairs Triggered</th>
+                <th>Runtime Failures</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -687,7 +696,7 @@
       crm: "Build a CRM with login, contacts, dashboard, role-based access, and premium plan with payments. Admins can see analytics.",
       tasks: "Build a Task Management App with boards, tasks, descriptions, assignments, due dates, statuses (Todo, Doing, Done), and Team Lead role that can assign tasks.",
       school: "Build a School Management Portal with student details, course enrollment, class assignments, teacher role to upload grades, and student role to view report cards.",
-      vague: "Make a simple system.",
+      vague: "Make a simple database system.",
       conflict: "Build a notes database that requires zero login, is completely read-only for guest users, and allows anyone to edit and delete records."
     };
 
@@ -757,7 +766,6 @@
         btn.innerHTML = `🚀 Compile Software Application`;
 
         if (!res.ok) {
-          // Identify failing stage
           const failedStage = data.stage || "intent";
           setStepStatus(failedStage, "failed");
           alert(`Compilation failed at stage '${failedStage}': ${data.message}`);
@@ -769,7 +777,7 @@
         setStepStatus("design", "success");
         setStepStatus("schemas", "success");
 
-        if (data.status === "repaired") {
+        if (data.repair_report && data.repair_report.repaired) {
           setStepStatus("repair", "warning");
         } else {
           setStepStatus("repair", "success");
@@ -779,7 +787,9 @@
         // Metrics Panel
         document.getElementById("cost-panel").style.display = "block";
         document.getElementById("stat-latency").textContent = `${data.latency.toFixed(2)}s`;
-        document.getElementById("stat-retries").textContent = data.retries;
+        document.getElementById("stat-failures").textContent = data.validation_report.errors.length;
+        document.getElementById("stat-retries").textContent = data.repair_report.repair_actions.length - 1;
+        document.getElementById("stat-runtime").textContent = data.simulation_report.failed_modules.length;
         document.getElementById("stat-cost").textContent = `$${data.cost.toFixed(5)}`;
 
         // JSON Viewer
@@ -795,14 +805,14 @@
           const list = document.getElementById("clarify-list");
           list.innerHTML = "";
           
-          const assumptions = data.intent.assumptions_made || [];
+          const assumptions = data.intent.assumptions || [];
           assumptions.forEach(ass => {
             const li = document.createElement("li");
             li.textContent = ass;
             list.appendChild(li);
           });
           
-          const questions = data.intent.clarification_questions || [];
+          const questions = data.intent.clarifications_needed || [];
           if (questions.length > 0) {
             const h = document.createElement("p");
             h.innerHTML = `<strong>Suggested clarifying questions to finalize design:</strong>`;
@@ -835,45 +845,72 @@
 
       const traceData = [
         {
-          stage: "Intent Extractor",
+          stage: "Intent Extractor (Stage 1)",
           status: "completed",
           style: "success",
-          desc: `User intent extracted for application '${data.intent.app_name}'. Core features parsed: ${data.intent.features.join(', ')}. Clarification needed: ${data.intent.clarification_needed}.`
+          desc: `User intent extracted for app '${data.intent.app_name}'. Core features parsed: ${data.intent.features.join(', ')}. Clarification needed: ${data.intent.clarification_needed}.`
         },
         {
-          stage: "System Designer",
+          stage: "System Designer (Stage 2)",
           status: "completed",
           style: "success",
-          desc: `App architecture designed. Generated Entities: [${data.system_design.entities.map(e=>e.name).join(', ')}]. Roles structured: [${data.system_design.roles.join(', ')}].`
+          desc: `App architecture structured. Entities: [${data.system_design.entities.map(e=>e.name).join(', ')}]. Modules boundaries: [${data.system_design.modules.join(', ')}].`
         },
         {
-          stage: "Schema Generator",
+          stage: "Schema Generator (Stage 3)",
           status: "completed",
           style: "success",
-          desc: `Full Pydantic schemas built. Pages: ${data.schemas.ui_schema.pages.length}, APIs: ${data.schemas.api_schema.endpoints.length}, DB Tables: ${data.schemas.db_schema.tables.length}.`
+          desc: `Technical configurations successfully generated (UI schemas, API routes, DB SQLite columns, and RBAC auth rules).`
         },
         {
-          stage: "Validation & Repairs",
-          status: data.status === "repaired" ? "repaired" : "verified",
-          style: data.status === "repaired" ? "warning" : "success",
-          desc: data.status === "repaired" 
-            ? `Initial schemas contained consistency errors. Repair engine run, resolving inconsistencies in ${data.retries} attempts.`
-            : `Deterministic validation checking completed with 0 errors.`
+          stage: "Cross-Layer Consistency & Validation (Stage 4 & 5)",
+          status: data.validation_report.status === "success" ? "verified" : "failed",
+          style: data.validation_report.status === "success" ? "success" : "danger",
+          desc: `Validation check status: <strong>${data.validation_report.status.toUpperCase()}</strong>. Warnings found: ${data.validation_report.warnings.length}. Errors found: ${data.validation_report.errors.length}.`
         }
       ];
 
-      // Insert error listings if any
-      const errors = data.errors || [];
-      if (errors.length > 0) {
-        let errDesc = "Validator logs:<br/>";
-        errors.forEach(e => {
-          errDesc += `<span style="color: ${e.severity === 'error' ? 'var(--accent-danger)' : 'var(--accent-warning)'}">• [${e.category.toUpperCase()}] (${e.severity.toUpperCase()}): ${e.message}</span><br/>`;
+      // Add consistency issue reports if present
+      if (data.consistency_report && data.consistency_report.issues.length > 0) {
+        let issuesDesc = "Consistency Checker issues found:<br/>";
+        data.consistency_report.issues.forEach(issue => {
+          issuesDesc += `• ${issue}<br/>`;
         });
         traceData.push({
-          stage: "Consistency Violations Log",
-          status: "logged",
-          style: errors.some(e=>e.severity==='error') ? "danger" : "warning",
-          desc: errDesc
+          stage: "Consistency Engine Logs",
+          status: "checked",
+          style: data.consistency_report.valid ? "success" : "warning",
+          desc: issuesDesc
+        });
+      }
+
+      // Add Repair report details if triggered
+      if (data.repair_report && data.repair_report.repair_actions.length > 0) {
+        let repairDesc = "Repair actions trace:<br/>";
+        data.repair_report.repair_actions.forEach(action => {
+          repairDesc += `• ${action}<br/>`;
+        });
+        traceData.push({
+          stage: "Repair Engine Trace (Stage 6)",
+          status: data.repair_report.repaired ? "repaired" : "failed",
+          style: data.repair_report.repaired ? "success" : "danger",
+          desc: repairDesc
+        });
+      }
+
+      // Add Simulation report details
+      if (data.simulation_report) {
+        let simDesc = `Runtime verification test outcome: <strong>${data.simulation_report.runtime_valid ? 'PASSED' : 'FAILED'}</strong>.<br/>`;
+        if (data.simulation_report.failed_modules.length > 0) {
+          simDesc += `Failed dynamic components: [${data.simulation_report.failed_modules.join(', ')}]`;
+        } else {
+          simDesc += `All dynamic routes, database tables, and security scopes loaded and validated successfully in memory.`;
+        }
+        traceData.push({
+          stage: "Execution Simulator (Stage 7)",
+          status: data.simulation_report.runtime_valid ? "success" : "failed",
+          style: data.simulation_report.runtime_valid ? "success" : "danger",
+          desc: simDesc
         });
       }
 
@@ -898,7 +935,6 @@
       try {
         const res = await fetch("/api/evaluate", { method: "POST" });
         if (res.ok) {
-          // Poll to check report updates
           let counter = 0;
           const timer = setInterval(async () => {
             counter++;
@@ -911,8 +947,6 @@
               statusSpan.textContent = "Benchmark poll timeout.";
             }
           }, 3000);
-          
-          // Clear polling once success or failure stops updating
         } else {
           alert("Failed to start evaluation suite.");
         }
@@ -932,7 +966,7 @@
 
         // Render summary cards
         document.getElementById("bench-rate").textContent = `${sum.success_rate.toFixed(1)}%`;
-        document.getElementById("bench-latency").textContent = `${sum.avg_latency.toFixed(1)}s`;
+        document.getElementById("bench-latency").textContent = `${(sum.avg_latency_ms / 1000.0).toFixed(1)}s`;
         document.getElementById("bench-retries").textContent = sum.avg_retries.toFixed(1);
         document.getElementById("bench-cost").textContent = `$${sum.total_cost.toFixed(4)}`;
 
@@ -946,22 +980,22 @@
             <td><strong>${res.id}</strong></td>
             <td><span style="font-family: monospace; color: var(--accent);">${res.category}</span></td>
             <td style="max-width: 320px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${res.prompt}</td>
-            <td>${res.latency.toFixed(1)}s</td>
-            <td>${res.retries}</td>
-            <td>$${res.cost.toFixed(4)}</td>
+            <td>${res.latency_ms} ms</td>
+            <td>${res.validation_failures}</td>
+            <td>${res.repair_count}</td>
+            <td>${res.runtime_failures}</td>
             <td><span class="status-badge ${res.status}">${res.status.toUpperCase()}</span></td>
           `;
           tbody.appendChild(tr);
         });
 
-        statusSpan.textContent = `Metrics loaded. benchmark suite run completed successfully.`;
+        statusSpan.textContent = `Metrics loaded. Benchmark run successfully synchronized.`;
 
       } catch (err) {
         console.error("Error loading report:", err);
       }
     }
 
-    // Load metrics on start
     window.addEventListener("load", () => {
       loadBenchmarkReport();
     });

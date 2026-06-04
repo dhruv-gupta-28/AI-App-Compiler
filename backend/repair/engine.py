@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from pydantic import ValidationError
 from schemas.contracts import GeneratedSchemas
-from validators.consistency import validate_schemas
+from validators.validation_engine import ValidationEngine
 
 load_dotenv()
 
@@ -15,19 +15,26 @@ client = genai.Client(
 
 class RepairEngine:
 
-    def repair(self, intent_data: dict, system_design: dict, schemas: dict, errors: list, max_attempts: int = 3) -> dict:
+    def __init__(self):
+        self.val_engine = ValidationEngine()
+
+    def repair(self, intent_data: dict, system_design: dict, schemas: dict, validation_report: dict, max_attempts: int = 3) -> dict:
         """
-        Runs a targeted repair loop to fix consistency mismatches in the schemas.
+        Stage 6 Repair Engine.
+        Tries to edit only the failing components in the schemas.
+        Returns: {"repaired": bool, "repair_actions": List[str], "repaired_schemas": dict}
         """
         current_schemas = schemas
-        current_errors = errors
+        errors = validation_report.get("errors", [])
+        repair_actions = []
 
         for attempt in range(1, max_attempts + 1):
-            print(f"[Repair Engine] Repair Attempt {attempt}/{max_attempts}...")
+            print(f"[Repair Engine] Targeted Repair Loop {attempt}/{max_attempts}...")
+            repair_actions.append(f"Initiated Repair Attempt {attempt}.")
 
             error_details = ""
-            for idx, err in enumerate(current_errors):
-                error_details += f"{idx+1}. [{err['category'].upper()}] ({err['severity'].upper()}) - {err['message']}\n"
+            for idx, err in enumerate(errors):
+                error_details += f"{idx+1}. {err}\n"
 
             prompt = f"""
 You are a Software Schema Repair Engine. Your job is to resolve inconsistencies in the generated application configuration.
@@ -57,7 +64,7 @@ Return ONLY the corrected JSON conforming to the GeneratedSchemas contract. Do n
                 from pipeline.utils import generate_content_with_retry
                 response = generate_content_with_retry(
                     client=client,
-                    model="gemini-3.5-flash",
+                    model="gemini-2.5-flash",
                     contents=prompt,
                     config={
                         "response_mime_type": "application/json",
@@ -83,28 +90,27 @@ Return ONLY the corrected JSON conforming to the GeneratedSchemas contract. Do n
                 validated = GeneratedSchemas.model_validate(data)
                 repaired_schemas = validated.model_dump()
 
-                # Re-validate
-                new_errors = validate_schemas(repaired_schemas)
-                critical_errors = [e for e in new_errors if e["severity"] == "error"]
-
-                if not critical_errors:
-                    print(f"[Repair Engine] Successfully repaired schemas on attempt {attempt}!")
+                # Re-validate with the ValidationEngine
+                report = self.val_engine.validate(repaired_schemas)
+                if report["status"] == "success":
+                    repair_actions.append(f"Successfully repaired all schemas on attempt {attempt}.")
                     return {
-                        "success": True,
-                        "repaired_schemas": repaired_schemas,
-                        "attempts": attempt,
-                        "errors": new_errors
+                        "repaired": True,
+                        "repair_actions": repair_actions,
+                        "repaired_schemas": repaired_schemas
                     }
                 else:
                     current_schemas = repaired_schemas
-                    current_errors = new_errors
+                    errors = report["errors"]
+                    repair_actions.append(f"Attempt {attempt} completed but left {len(errors)} errors.")
 
             except Exception as e:
-                print(f"[Repair Engine] Error during repair generation: {str(e)}")
+                err_msg = f"Attempt {attempt} failed during LLM call: {str(e)}"
+                print(f"[Repair Engine] {err_msg}")
+                repair_actions.append(err_msg)
 
         return {
-            "success": False,
-            "repaired_schemas": current_schemas,
-            "attempts": max_attempts,
-            "errors": current_errors
+            "repaired": False,
+            "repair_actions": repair_actions,
+            "repaired_schemas": current_schemas
         }

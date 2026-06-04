@@ -7,11 +7,14 @@ class IntentSchema(BaseModel):
     app_description: str
     app_type: str
     features: List[str]
-    entities_mentioned: List[str]
-    roles_mentioned: List[str]
+    roles: List[str]
+    entities: List[str]
+    business_requirements: List[str]
+    constraints: List[str]
+    integrations: List[str]
     clarification_needed: bool
-    assumptions_made: List[str]
-    clarification_questions: List[str]
+    assumptions: List[str]
+    clarifications_needed: List[str]
 
 # Stage 2: System Design Schema
 class FieldSchema(BaseModel):
@@ -33,10 +36,16 @@ class FlowSchema(BaseModel):
     steps: List[str]
     involved_roles: List[str]
 
+class PermissionSchema(BaseModel):
+    resource: str
+    actions: List[str]  # create, read, update, delete, execute
+
 class SystemDesignSchema(BaseModel):
     entities: List[EntitySchema]
     roles: List[str]
     flows: List[FlowSchema]
+    modules: List[str] = Field(default_factory=list)
+    permissions: List[PermissionSchema] = Field(default_factory=list)
 
 # Stage 3 & 4: Technical Schemas
 class FormFieldSchema(BaseModel):
@@ -66,6 +75,8 @@ class UIPageSchema(BaseModel):
 
 class UISchema(BaseModel):
     pages: List[UIPageSchema]
+    components: List[UIComponentSchema] = Field(default_factory=list)
+    navigation: List[str] = Field(default_factory=list)
 
 class BodyFieldSchema(BaseModel):
     name: str
@@ -102,16 +113,13 @@ class DBTableSchema(BaseModel):
 class DBSchema(BaseModel):
     tables: List[DBTableSchema]
 
-class PermissionSchema(BaseModel):
-    resource: str
-    actions: List[str]  # create, read, update, delete, execute
-
 class RoleSchema(BaseModel):
     name: str
     permissions: List[PermissionSchema]
 
 class AuthSchema(BaseModel):
     roles: List[RoleSchema]
+    permissions: List[PermissionSchema] = Field(default_factory=list)
 
 class GeneratedSchemas(BaseModel):
     ui_schema: UISchema

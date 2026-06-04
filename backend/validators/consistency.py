@@ -165,3 +165,21 @@ def validate_schemas(schemas: Dict[str, Any]) -> List[Dict[str, Any]]:
                 })
 
     return errors
+
+
+def check_cross_layer_consistency(schemas: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Stage 4 Cross-Layer Consistency Engine report.
+    Returns: {"valid": bool, "issues": List[str]}
+    """
+    errors = validate_schemas(schemas)
+    critical_errors = [e for e in errors if e["severity"] == "error"]
+    
+    issues = []
+    for err in errors:
+        issues.append(f"[{err['category'].upper()}] ({err['severity'].upper()}) - {err['message']}")
+        
+    return {
+        "valid": len(critical_errors) == 0,
+        "issues": issues
+    }

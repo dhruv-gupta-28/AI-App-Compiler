@@ -18,9 +18,9 @@ class IntentExtractor:
         prompt = f"""
 You are an Intent Extraction Engine. Your task is to analyze the user's software application request and extract structured intent.
 
-If the prompt is vague (e.g. "make a simple app"), conflicting (e.g. "read-only tables where any role can delete records"), or incomplete, set "clarification_needed" to true, list the questions that need to be asked under "clarification_questions", and document any logical assumptions you make to proceed in "assumptions_made". Otherwise, set "clarification_needed" to false.
+If the prompt is vague (e.g. "make a database"), conflicting (e.g. "read-only pages that let anyone edit data"), or incomplete, set "clarification_needed" to true, list the questions that need to be asked under "clarifications_needed", and document any logical assumptions you make to proceed in "assumptions". Otherwise, set "clarification_needed" to false.
 
-Analyze the entities, features, and roles mentioned or implied in the user request.
+Analyze features, user roles, database entities, business requirements (e.g. premium payment gating, analytics), security constraints, and external integrations implied.
 
 User Request:
 {user_prompt}
@@ -29,7 +29,7 @@ User Request:
             from pipeline.utils import generate_content_with_retry
             response = generate_content_with_retry(
                 client=client,
-                model="gemini-3.5-flash",
+                model="gemini-2.5-flash",
                 contents=prompt,
                 config={
                     "response_mime_type": "application/json",
