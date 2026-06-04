@@ -164,6 +164,27 @@ def validate_schemas(schemas: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "severity": "error"
                 })
 
+    # 6. Business Rules Consistency Checks
+    business_rules = schemas.get("business_rules", {})
+    if isinstance(business_rules, dict):
+        for rule in business_rules.get("premium_access_rules", []):
+            for role in rule.get("allowed_roles", []):
+                if role.lower() not in auth_roles:
+                    errors.append({
+                        "category": "business_rules",
+                        "message": f"Premium access rule for feature '{rule.get('feature_name')}' references allowed role '{role}', but this role is not defined in the auth_schema.",
+                        "severity": "error"
+                    })
+
+        for rule in business_rules.get("ownership_rules", []):
+            entity = rule.get("entity")
+            if entity and entity.lower() not in db_tables:
+                errors.append({
+                    "category": "business_rules",
+                    "message": f"Ownership rule targets entity '{entity}', but this table does not exist in the db_schema.",
+                    "severity": "error"
+                })
+
     return errors
 
 

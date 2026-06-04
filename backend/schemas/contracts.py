@@ -1,8 +1,8 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Any
 
-# Stage 1: Intent Schema
-class IntentSchema(BaseModel):
+# Pydantic models for Stage 1 & 2
+class Intent(BaseModel):
     app_name: str
     app_description: str
     app_type: str
@@ -16,14 +16,13 @@ class IntentSchema(BaseModel):
     assumptions: List[str]
     clarifications_needed: List[str]
 
-# Stage 2: System Design Schema
 class FieldSchema(BaseModel):
     name: str
     type: str  # text, integer, boolean, float, date, relation
     is_nullable: bool = True
     is_required: bool = False
     is_unique: bool = False
-    related_to: Optional[str] = None  # name of the target entity if relation
+    related_to: Optional[str] = None
     description: str = ""
 
 class EntitySchema(BaseModel):
@@ -40,37 +39,37 @@ class PermissionSchema(BaseModel):
     resource: str
     actions: List[str]  # create, read, update, delete, execute
 
-class SystemDesignSchema(BaseModel):
+class SystemDesign(BaseModel):
     entities: List[EntitySchema]
     roles: List[str]
     flows: List[FlowSchema]
     modules: List[str] = Field(default_factory=list)
     permissions: List[PermissionSchema] = Field(default_factory=list)
 
-# Stage 3 & 4: Technical Schemas
+# Stage 3 Technical Schemas
 class FormFieldSchema(BaseModel):
     name: str
     label: str
     type: str  # text, number, email, date, checkbox, select
     required: bool = True
-    options: List[str] = Field(default_factory=list) # Options if type is select
+    options: List[str] = Field(default_factory=list)
 
 class UIComponentSchema(BaseModel):
     id: Optional[str] = None
     type: str  # table, form, stats_card, chart, button
     title: str
-    entity: Optional[str] = None  # DB table/entity it is linked to
-    api_endpoint: Optional[str] = None  # API endpoint it calls
-    fields: List[FormFieldSchema] = Field(default_factory=list)  # Used for form components
-    columns: List[str] = Field(default_factory=list)  # Used for table components
-    metric_field: Optional[str] = None  # Used for stats_card components
-    chart_type: Optional[str] = None  # bar, line, pie (used for chart components)
+    entity: Optional[str] = None
+    api_endpoint: Optional[str] = None
+    fields: List[FormFieldSchema] = Field(default_factory=list)
+    columns: List[str] = Field(default_factory=list)
+    metric_field: Optional[str] = None
+    chart_type: Optional[str] = None
 
 class UIPageSchema(BaseModel):
     name: str
     route: str
-    layout: str = "sidebar"  # sidebar, centered, fullwidth
-    allowed_roles: List[str] = Field(default_factory=list)  # empty means public
+    layout: str = "sidebar"
+    allowed_roles: List[str] = Field(default_factory=list)
     components: List[UIComponentSchema]
 
 class UISchema(BaseModel):
@@ -80,7 +79,7 @@ class UISchema(BaseModel):
 
 class BodyFieldSchema(BaseModel):
     name: str
-    type: str  # text, integer, boolean, float, datetime
+    type: str
 
 class APIEndpointSchema(BaseModel):
     path: str
@@ -90,8 +89,8 @@ class APIEndpointSchema(BaseModel):
     response_body: List[BodyFieldSchema] = Field(default_factory=list)
     auth_required: bool = True
     allowed_roles: List[str] = Field(default_factory=list)
-    operation: str  # list, create, read, update, delete, custom
-    target_table: Optional[str] = None  # The database table this endpoint operates on
+    operation: str
+    target_table: Optional[str] = None
     logic: str = ""
 
 class APISchema(BaseModel):
@@ -110,7 +109,7 @@ class DBTableSchema(BaseModel):
     name: str
     columns: List[DBColumnSchema]
 
-class DBSchema(BaseModel):
+class DatabaseSchema(BaseModel):
     tables: List[DBTableSchema]
 
 class RoleSchema(BaseModel):
@@ -121,8 +120,39 @@ class AuthSchema(BaseModel):
     roles: List[RoleSchema]
     permissions: List[PermissionSchema] = Field(default_factory=list)
 
+class PremiumGatingRule(BaseModel):
+    feature_name: str
+    allowed_roles: List[str]
+    requires_premium: bool = True
+
+class OwnershipRule(BaseModel):
+    entity: str
+    owner_field: str = "owner_id"
+    enforce_ownership: bool = True
+
+class WorkflowConstraint(BaseModel):
+    flow_name: str
+    constraint_description: str
+
+class BusinessRules(BaseModel):
+    premium_access_rules: List[PremiumGatingRule] = Field(default_factory=list)
+    ownership_rules: List[OwnershipRule] = Field(default_factory=list)
+    workflow_constraints: List[WorkflowConstraint] = Field(default_factory=list)
+
+# Combined outputs
 class GeneratedSchemas(BaseModel):
     ui_schema: UISchema
     api_schema: APISchema
-    db_schema: DBSchema
+    db_schema: DatabaseSchema
     auth_schema: AuthSchema
+    business_rules: BusinessRules
+
+class ValidationReport(BaseModel):
+    status: str  # success | failed
+    errors: List[str]
+    warnings: List[str]
+
+class RepairReport(BaseModel):
+    repair_actions: List[str]
+    repaired: bool
+    repaired_schemas: GeneratedSchemas

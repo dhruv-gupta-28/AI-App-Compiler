@@ -3,7 +3,7 @@ import json
 from dotenv import load_dotenv
 from google import genai
 from pydantic import ValidationError
-from schemas.contracts import SystemDesignSchema
+from schemas.contracts import SystemDesign
 
 load_dotenv()
 
@@ -37,14 +37,14 @@ Intent Data:
                 contents=prompt,
                 config={
                     "response_mime_type": "application/json",
-                    "response_schema": SystemDesignSchema,
+                    "response_schema": SystemDesign,
                     "temperature": 0.0
                 }
             )
 
             text = response.text.strip()
             data = json.loads(text)
-            validated = SystemDesignSchema.model_validate(data)
+            validated = SystemDesign.model_validate(data)
             return validated.model_dump()
 
         except ValidationError as e:

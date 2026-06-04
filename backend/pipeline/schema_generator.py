@@ -23,6 +23,7 @@ Convert the provided system design configuration into a complete and strict set 
 2. api_schema: Define API endpoints with path, method, description, request_body, response_body, auth_required, allowed_roles, operation, target_table, and logic description.
 3. db_schema: Define SQLite relational database tables and columns mapping to type (TEXT, INTEGER, REAL, BOOLEAN, DATETIME). Ensure foreign keys are specified.
 4. auth_schema: Define roles list and global permissions list.
+5. business_rules: Define premium access rules (feature gating), ownership rules (entities tracking user creator/owner fields), and workflow constraints.
 
 Ensure cross-layer consistency:
 - If a UI component calls an api_endpoint, that exact path and method MUST exist in the api_schema.

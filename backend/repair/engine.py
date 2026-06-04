@@ -57,6 +57,7 @@ Make sure that:
 2. If an API endpoint operates on target_table, the DB schema MUST contain that table, and the API request/response bodies must use keys that are columns of that table.
 3. Every DB table MUST have at least one primary key column.
 4. All roles referenced in allowed_roles for pages and APIs MUST exist in the auth_schema roles list.
+5. Every premium gating and ownership rule defined in business_rules must reference valid features, roles, and database tables.
 
 Return ONLY the corrected JSON conforming to the GeneratedSchemas contract. Do not include explanations.
 """
