@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Software Compiler - Dashboard</title>
+  <!-- Google Fonts: Inter and Outfit -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #050811;
+      --bg-secondary: #0d1527;
+      --bg-tertiary: #14223d;
+      --accent: #3b82f6;
+      --accent-hover: #1d4ed8;
+      --accent-success: #10b981;
+      --accent-danger: #ef4444;
+      --accent-warning: #f59e0b;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border-color: #1e293b;
+      --font-title: 'Outfit', 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      background-color: var(--bg-secondary);
+      border-bottom: 2px solid var(--border-color);
+      padding: 15px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #60a5fa, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-family: var(--font-title);
+    }
+
+    .brand-badge {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      border-radius: 9999px;
+      font-weight: 600;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      flex: 1;
+      height: calc(100vh - 70px);
+      overflow: hidden;
+    }
+
+    /* Left Control Column */
+    .controls-panel {
+      background-color: var(--bg-secondary);
+      border-right: 1px solid var(--border-color);
+      padding: 25px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-section-title {
+      font-family: var(--font-title);
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .preset-select {
+      background-color: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .prompt-textarea {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 12px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      resize: vertical;
+      min-height: 120px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .prompt-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .compile-btn {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-family: var(--font-title);
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .compile-btn:hover {
+      opacity: 0.9;
+    }
+
+    .compile-btn:disabled {
+      background: var(--border-color);
+      color: var(--text-secondary);
+      cursor: not-allowed;
+    }
+
+    /* Pipeline Status list */
+    .pipeline-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      background-color: var(--bg-primary);
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    .step-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: bold;
+      color: var(--text-secondary);
+      transition: all 0.3s;
+    }
+
+    .step-item.running .step-dot {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
+      animation: pulse 1.5s infinite;
+    }
+
+    .step-item.success .step-dot {
+      border-color: var(--accent-success);
+      background-color: var(--accent-success);
+      color: white;
+    }
+
+    .step-item.warning .step-dot {
+      border-color: var(--accent-warning);
+      background-color: var(--accent-warning);
+      color: white;
+    }
+
+    .step-item.failed .step-dot {
+      border-color: var(--accent-danger);
+      background-color: var(--accent-danger);
+      color: white;
+    }
+
+    .step-label {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .step-item.running .step-label { color: var(--text-primary); }
+    .step-item.success .step-label { color: var(--text-primary); }
+
+    /* Right Preview/Workspace Column */
+    .workspace-panel {
+      padding: 25px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Tabs */
+    .tabs-header {
+      display: flex;
+      border-bottom: 2px solid var(--border-color);
+      gap: 5px;
+    }
+
+    .tab-button {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      padding: 10px 20px;
+      font-family: var(--font-title);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+    }
+
+    .tab-button:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-button.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      min-height: 500px;
+    }
+
+    .tab-content.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Sandbox preview container */
+    .sandbox-frame-wrapper {
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-secondary);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sandbox-header {
+      background: var(--bg-tertiary);
+      padding: 8px 15px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sandbox-dot-container {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sandbox-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .sandbox-dot.red { background-color: #ff5f56; }
+    .sandbox-dot.yellow { background-color: #ffbd2e; }
+    .sandbox-dot.green { background-color: #27c93f; }
+
+    .sandbox-url {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background-color: var(--bg-primary);
+      padding: 2px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      font-family: monospace;
+    }
+
+    .sandbox-iframe {
+      border: none;
+      width: 100%;
+      flex: 1;
+      height: 520px;
+      background-color: var(--bg-primary);
+    }
+
+    /* JSON Viewer */
+    .json-code {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 15px;
+      color: #60a5fa;
+      font-family: monospace;
+      font-size: 0.85rem;
+      overflow: auto;
+      max-height: 550px;
+      flex: 1;
+      white-space: pre-wrap;
+    }
+
+    /* Pipeline Logs Trace */
+    .trace-container {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-height: 550px;
+      overflow-y: auto;
+    }
+
+    .trace-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 15px;
+    }
+
+    .trace-card.success { border-left-color: var(--accent-success); }
+    .trace-card.warning { border-left-color: var(--accent-warning); }
+    .trace-card.danger { border-left-color: var(--accent-danger); }
+
+    .trace-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+
+    .trace-title {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: var(--font-title);
+    }
+
+    .trace-status { font-weight: 600; }
+    .trace-body {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    /* Failure Handling Gating Alert */
+    .clarification-alert {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--accent-warning);
+      border-radius: 8px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .clarification-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent-warning);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Evaluation benchmarks Dashboard */
+    .metrics-header {
+      display: grid;
+      grid-template-columns: repeat(4, 1-fraction);
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .metric-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-family: var(--font-title);
+      margin-bottom: 4px;
+    }
+
+    .metric-label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .btn-action-container {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .bench-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .bench-table th {
+      background: var(--bg-secondary);
+      padding: 10px;
+      border-bottom: 2px solid var(--border-color);
+      text-align: left;
+    }
+
+    .bench-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .status-badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .status-badge.success { background: rgba(16, 185, 129, 0.15); color: var(--accent-success); }
+    .status-badge.repaired { background: rgba(59, 130, 246, 0.15); color: var(--accent); }
+    .status-badge.failed { background: rgba(239, 68, 68, 0.15); color: var(--accent-danger); }
+
+    @keyframes pulse {
+      0% { opacity: 0.7; }
+      50% { opacity: 1; }
+      100% { opacity: 0.7; }
+    }
+
+    .spinner {
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 50%;
+      border-top: 2px solid white;
+      width: 14px;
+      height: 14px;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo">AI APP COMPILER</div>
+      <div class="brand-badge">Pipeline Runtime v1.0</div>
+    </div>
+    <div>
+      <span style="font-size: 0.85rem; color: var(--text-secondary)">Model Target: <strong>gemini-3.5-flash</strong></span>
+    </div>
+  </header>
+
+  <div class="dashboard-grid">
+    <!-- Left Panel: Configuration and Pipeline Control -->
+    <div class="controls-panel">
+      
+      <div class="form-group">
+        <label class="form-label" for="prompt-presets">Requirement Blueprint Templates</label>
+        <select id="prompt-presets" class="preset-select" onchange="loadPreset()">
+          <option value="">-- Choose custom template preset --</option>
+          <option value="crm">CRM with roles, payments, and gated analytics dashboard</option>
+          <option value="tasks">Task Management board with Team Lead roles</option>
+          <option value="school">School portal grades tracker with student/teacher gating</option>
+          <option value="vague">Vague Prompt (tests Failure Handling system)</option>
+          <option value="conflict">Conflicting Prompt (tests automatic repairs)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="prompt-input">Compile Instructions (Natural Language)</label>
+        <textarea id="prompt-input" class="prompt-textarea" placeholder="Describe the application features, role permissions, and database models you want to generate..."></textarea>
+      </div>
+
+      <button id="compile-btn" class="compile-btn" onclick="runCompile()">
+        🚀 Compile Software Application
+      </button>
+
+      <!-- Real-time pipeline tracer -->
+      <div>
+        <div class="panel-section-title">Compilation Stages</div>
+        <div class="pipeline-steps">
+          <div class="step-item" id="step-intent">
+            <div class="step-dot">1</div>
+            <div class="step-label">Intent Extraction</div>
+          </div>
+          <div class="step-item" id="step-design">
+            <div class="step-dot">2</div>
+            <div class="step-label">Architecture System Design</div>
+          </div>
+          <div class="step-item" id="step-schemas">
+            <div class="step-dot">3</div>
+            <div class="step-label">Schema Generation Pass</div>
+          </div>
+          <div class="step-item" id="step-repair">
+            <div class="step-dot">4</div>
+            <div class="step-label">Consistency Checker & Repair</div>
+          </div>
+          <div class="step-item" id="step-runtime">
+            <div class="step-dot">5</div>
+            <div class="step-label">SQLite Database Instantiated</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cost / Latency Metrics panel -->
+      <div id="cost-panel" style="display: none; background: var(--bg-tertiary); border-radius: 8px; padding: 15px; border: 1px solid var(--border-color)">
+        <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; color: var(--accent);">Compilation Statistics</div>
+        <div style="display:flex; justify-content:space-between; margin-bottom: 6px; font-size: 0.82rem">
+          <span style="color: var(--text-secondary)">End-to-End Latency:</span>
+          <span id="stat-latency" style="font-weight: 600">0.0s</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom: 6px; font-size: 0.82rem">
+          <span style="color: var(--text-secondary)">Repair Attempts:</span>
+          <span id="stat-retries" style="font-weight: 600">0</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size: 0.82rem">
+          <span style="color: var(--text-secondary)">Estimated Cost:</span>
+          <span id="stat-cost" style="font-weight: 600; color: var(--accent-success)">$0.0000</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Tabs for JSON, Sandbox Iframe and Benchmark -->
+    <div class="workspace-panel">
+      
+      <!-- Warning / Failure Handling alert box -->
+      <div class="clarification-alert" id="clarify-alert" style="display: none;">
+        <div class="clarification-title">💡 Failure Gating Alert: Assumptions Made</div>
+        <div class="trace-body">
+          <p id="clarify-desc" style="margin-bottom: 8px; font-weight: 500;"></p>
+          <ul id="clarify-list" style="padding-left: 20px;"></ul>
+        </div>
+      </div>
+
+      <div class="tabs-header">
+        <button class="tab-button active" onclick="switchTab('sandbox')">💻 Live Sandbox Preview</button>
+        <button class="tab-button" onclick="switchTab('json')">📄 Generated Schema Config</button>
+        <button class="tab-button" onclick="switchTab('trace')">📑 Pipeline Output Trace</button>
+        <button class="tab-button" onclick="switchTab('bench')">📊 Benchmark Evaluation</button>
+      </div>
+
+      <!-- Tab Contents -->
+      <!-- Sandbox Tab -->
+      <div class="tab-content active" id="tab-sandbox">
+        <div class="sandbox-frame-wrapper">
+          <div class="sandbox-header">
+            <div class="sandbox-dot-container">
+              <div class="sandbox-dot red"></div>
+              <div class="sandbox-dot yellow"></div>
+              <div class="sandbox-dot green"></div>
+            </div>
+            <div class="sandbox-url">localhost:8000/runtime/</div>
+            <button class="dev-btn" onclick="refreshIframe()">Refresh View</button>
+          </div>
+          <iframe id="sandbox-iframe" class="sandbox-iframe" src="/runtime"></iframe>
+        </div>
+      </div>
+
+      <!-- JSON Tab -->
+      <div class="tab-content" id="tab-json">
+        <pre class="json-code" id="json-viewer">Compilation config empty. Write instructions and compile to generate schemas.</pre>
+      </div>
+
+      <!-- Trace Tab -->
+      <div class="tab-content" id="tab-trace">
+        <div class="trace-container" id="trace-viewer">
+          <p style="color: var(--text-secondary)">No execution trace logs logged yet.</p>
+        </div>
+      </div>
+
+      <!-- Benchmark Tab -->
+      <div class="tab-content" id="tab-bench">
+        <div class="metrics-header">
+          <div class="metric-card">
+            <div class="metric-value" id="bench-rate">0.0%</div>
+            <div class="metric-label">Success Rate</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value" id="bench-latency">0.0s</div>
+            <div class="metric-label">Avg Compile Latency</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value" id="bench-retries">0.0</div>
+            <div class="metric-label">Avg Repair Attempts</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value" id="bench-cost">$0.000</div>
+            <div class="metric-label">Total Token Cost</div>
+          </div>
+        </div>
+
+        <div class="btn-action-container">
+          <button class="dev-btn" onclick="runBenchmark()">Run Full Suite Benchmark (20 items)</button>
+          <button class="dev-btn danger" onclick="loadBenchmarkReport()">Reload Benchmark Report</button>
+          <span id="bench-status" style="margin-left: auto; align-self: center; font-size: 0.85rem; color: var(--accent);"></span>
+        </div>
+
+        <div style="overflow-x: auto; background: var(--bg-secondary); border-radius: 8px; border: 1px solid var(--border-color)">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Category</th>
+                <th>Requirement Prompt Sample</th>
+                <th>Latency</th>
+                <th>Repairs</th>
+                <th>Cost</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="bench-list">
+              <!-- Dynamically rendered benchmarking tests -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const presets = {
+      crm: "Build a CRM with login, contacts, dashboard, role-based access, and premium plan with payments. Admins can see analytics.",
+      tasks: "Build a Task Management App with boards, tasks, descriptions, assignments, due dates, statuses (Todo, Doing, Done), and Team Lead role that can assign tasks.",
+      school: "Build a School Management Portal with student details, course enrollment, class assignments, teacher role to upload grades, and student role to view report cards.",
+      vague: "Make a simple system.",
+      conflict: "Build a notes database that requires zero login, is completely read-only for guest users, and allows anyone to edit and delete records."
+    };
+
+    function loadPreset() {
+      const selected = document.getElementById("prompt-presets").value;
+      if (selected && presets[selected]) {
+        document.getElementById("prompt-input").value = presets[selected];
+      }
+    }
+
+    function switchTab(tabName) {
+      const buttons = document.querySelectorAll(".tab-button");
+      buttons.forEach(btn => btn.classList.remove("active"));
+      
+      const contents = document.querySelectorAll(".tab-content");
+      contents.forEach(cnt => cnt.classList.remove("active"));
+
+      // Set active
+      event.target.classList.add("active");
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+    }
+
+    function refreshIframe() {
+      const frame = document.getElementById("sandbox-iframe");
+      frame.src = frame.src;
+    }
+
+    function resetSteps() {
+      const steps = ["intent", "design", "schemas", "repair", "runtime"];
+      steps.forEach(s => {
+        const el = document.getElementById(`step-${s}`);
+        el.className = "step-item";
+      });
+      document.getElementById("clarify-alert").style.display = "none";
+    }
+
+    function setStepStatus(step, status) {
+      const el = document.getElementById(`step-${step}`);
+      if (el) el.className = `step-item ${status}`;
+    }
+
+    async function runCompile() {
+      const btn = document.getElementById("compile-btn");
+      const prompt = document.getElementById("prompt-input").value.trim();
+
+      if (!prompt) {
+        alert("Please write application compile instructions first.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Compiling Application Layer...`;
+      resetSteps();
+
+      try {
+        // Step 1: Intent
+        setStepStatus("intent", "running");
+        
+        const res = await fetch("/api/compile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: prompt })
+        });
+
+        const data = await res.json();
+        btn.disabled = false;
+        btn.innerHTML = `🚀 Compile Software Application`;
+
+        if (!res.ok) {
+          // Identify failing stage
+          const failedStage = data.stage || "intent";
+          setStepStatus(failedStage, "failed");
+          alert(`Compilation failed at stage '${failedStage}': ${data.message}`);
+          return;
+        }
+
+        // Complete compile UI feedback
+        setStepStatus("intent", "success");
+        setStepStatus("design", "success");
+        setStepStatus("schemas", "success");
+
+        if (data.status === "repaired") {
+          setStepStatus("repair", "warning");
+        } else {
+          setStepStatus("repair", "success");
+        }
+        setStepStatus("runtime", "success");
+
+        // Metrics Panel
+        document.getElementById("cost-panel").style.display = "block";
+        document.getElementById("stat-latency").textContent = `${data.latency.toFixed(2)}s`;
+        document.getElementById("stat-retries").textContent = data.retries;
+        document.getElementById("stat-cost").textContent = `$${data.cost.toFixed(5)}`;
+
+        // JSON Viewer
+        document.getElementById("json-viewer").textContent = JSON.stringify(data.schemas, null, 2);
+
+        // Logs Trace
+        renderTraceLogs(data);
+
+        // Failure handling detection: Vagueness / Clarification check
+        if (data.clarification_needed && data.intent) {
+          document.getElementById("clarify-alert").style.display = "flex";
+          document.getElementById("clarify-desc").textContent = `Intent compiler marked clarification indicator for vague/incomplete requirement. Logic Assumptions made to complete compiling:`;
+          const list = document.getElementById("clarify-list");
+          list.innerHTML = "";
+          
+          const assumptions = data.intent.assumptions_made || [];
+          assumptions.forEach(ass => {
+            const li = document.createElement("li");
+            li.textContent = ass;
+            list.appendChild(li);
+          });
+          
+          const questions = data.intent.clarification_questions || [];
+          if (questions.length > 0) {
+            const h = document.createElement("p");
+            h.innerHTML = `<strong>Suggested clarifying questions to finalize design:</strong>`;
+            h.style.marginTop = "10px";
+            h.style.color = "var(--text-primary)";
+            list.appendChild(h);
+            questions.forEach(q => {
+              const li = document.createElement("li");
+              li.textContent = q;
+              li.style.color = "var(--accent-warning)";
+              list.appendChild(li);
+            });
+          }
+        }
+
+        // Refresh Preview Sandbox iframe
+        refreshIframe();
+        switchTab("sandbox");
+
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = `🚀 Compile Software Application`;
+        alert("Fatal error contacting compile API.");
+      }
+    }
+
+    function renderTraceLogs(data) {
+      const trace = document.getElementById("trace-viewer");
+      trace.innerHTML = "";
+
+      const traceData = [
+        {
+          stage: "Intent Extractor",
+          status: "completed",
+          style: "success",
+          desc: `User intent extracted for application '${data.intent.app_name}'. Core features parsed: ${data.intent.features.join(', ')}. Clarification needed: ${data.intent.clarification_needed}.`
+        },
+        {
+          stage: "System Designer",
+          status: "completed",
+          style: "success",
+          desc: `App architecture designed. Generated Entities: [${data.system_design.entities.map(e=>e.name).join(', ')}]. Roles structured: [${data.system_design.roles.join(', ')}].`
+        },
+        {
+          stage: "Schema Generator",
+          status: "completed",
+          style: "success",
+          desc: `Full Pydantic schemas built. Pages: ${data.schemas.ui_schema.pages.length}, APIs: ${data.schemas.api_schema.endpoints.length}, DB Tables: ${data.schemas.db_schema.tables.length}.`
+        },
+        {
+          stage: "Validation & Repairs",
+          status: data.status === "repaired" ? "repaired" : "verified",
+          style: data.status === "repaired" ? "warning" : "success",
+          desc: data.status === "repaired" 
+            ? `Initial schemas contained consistency errors. Repair engine run, resolving inconsistencies in ${data.retries} attempts.`
+            : `Deterministic validation checking completed with 0 errors.`
+        }
+      ];
+
+      // Insert error listings if any
+      const errors = data.errors || [];
+      if (errors.length > 0) {
+        let errDesc = "Validator logs:<br/>";
+        errors.forEach(e => {
+          errDesc += `<span style="color: ${e.severity === 'error' ? 'var(--accent-danger)' : 'var(--accent-warning)'}">• [${e.category.toUpperCase()}] (${e.severity.toUpperCase()}): ${e.message}</span><br/>`;
+        });
+        traceData.push({
+          stage: "Consistency Violations Log",
+          status: "logged",
+          style: errors.some(e=>e.severity==='error') ? "danger" : "warning",
+          desc: errDesc
+        });
+      }
+
+      traceData.forEach(tr => {
+        const card = document.createElement("div");
+        card.className = `trace-card ${tr.style}`;
+        card.innerHTML = `
+          <div class="trace-header">
+            <span class="trace-title">${tr.stage}</span>
+            <span class="trace-status" style="color: ${tr.style === 'success' ? 'var(--accent-success)' : (tr.style === 'warning' ? 'var(--accent-warning)' : 'var(--accent-danger)')}">${tr.status.toUpperCase()}</span>
+          </div>
+          <div class="trace-body">${tr.desc}</div>
+        `;
+        trace.appendChild(card);
+      });
+    }
+
+    async function runBenchmark() {
+      const statusSpan = document.getElementById("bench-status");
+      statusSpan.textContent = "Benchmark suite started in background...";
+      
+      try {
+        const res = await fetch("/api/evaluate", { method: "POST" });
+        if (res.ok) {
+          // Poll to check report updates
+          let counter = 0;
+          const timer = setInterval(async () => {
+            counter++;
+            statusSpan.textContent = `Running benchmark suite... (${counter}s)`;
+            await loadBenchmarkReport();
+            
+            // Check if finished or wait max 120s
+            if (counter > 120) {
+              clearInterval(timer);
+              statusSpan.textContent = "Benchmark poll timeout.";
+            }
+          }, 3000);
+          
+          // Clear polling once success or failure stops updating
+        } else {
+          alert("Failed to start evaluation suite.");
+        }
+      } catch (err) {
+        alert("Network error.");
+      }
+    }
+
+    async function loadBenchmarkReport() {
+      const statusSpan = document.getElementById("bench-status");
+      try {
+        const res = await fetch("/api/metrics");
+        const report = await res.json();
+        
+        const sum = report.summary_metrics;
+        if (!sum || sum.total === 0) return;
+
+        // Render summary cards
+        document.getElementById("bench-rate").textContent = `${sum.success_rate.toFixed(1)}%`;
+        document.getElementById("bench-latency").textContent = `${sum.avg_latency.toFixed(1)}s`;
+        document.getElementById("bench-retries").textContent = sum.avg_retries.toFixed(1);
+        document.getElementById("bench-cost").textContent = `$${sum.total_cost.toFixed(4)}`;
+
+        // Render table
+        const tbody = document.getElementById("bench-list");
+        tbody.innerHTML = "";
+
+        report.detailed_results.forEach(res => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${res.id}</strong></td>
+            <td><span style="font-family: monospace; color: var(--accent);">${res.category}</span></td>
+            <td style="max-width: 320px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${res.prompt}</td>
+            <td>${res.latency.toFixed(1)}s</td>
+            <td>${res.retries}</td>
+            <td>$${res.cost.toFixed(4)}</td>
+            <td><span class="status-badge ${res.status}">${res.status.toUpperCase()}</span></td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        statusSpan.textContent = `Metrics loaded. benchmark suite run completed successfully.`;
+
+      } catch (err) {
+        console.error("Error loading report:", err);
+      }
+    }
+
+    // Load metrics on start
+    window.addEventListener("load", () => {
+      loadBenchmarkReport();
+    });
+  </script>
+</body>
+</html>

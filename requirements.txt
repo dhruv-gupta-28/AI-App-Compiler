@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+google-genai
+pydantic
+python-dotenv
+sqlalchemy
+jinja2
+networkx
+jsonschema
+pytest
+httpx

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Application Runtime Sandbox</title>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js for beautiful analytics cards -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-primary: #0b0f19;
+      --bg-secondary: #161f30;
+      --bg-tertiary: #1f2d44;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --border-color: #2d3d5a;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Developer Toolbar */
+    .dev-toolbar {
+      background: rgba(22, 31, 48, 0.95);
+      border-bottom: 2px solid var(--border-color);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      z-index: 1000;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+    }
+
+    .dev-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dev-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .dev-control-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .dev-select {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .dev-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .dev-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .dev-btn.danger {
+      background: var(--danger);
+    }
+
+    .dev-btn.danger:hover {
+      background: #dc2626;
+    }
+
+    /* App Container */
+    .app-container {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 55px);
+      overflow: hidden;
+    }
+
+    /* Sidebar Navigation */
+    .app-sidebar {
+      width: 240px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0;
+    }
+
+    .app-logo {
+      padding: 0 20px 20px 20px;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 0 10px;
+    }
+
+    .nav-item a {
+      display: flex;
+      align-items: center;
+      padding: 10px 15px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+
+    .nav-item a:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active a {
+      background: var(--accent);
+      color: white;
+    }
+
+    /* Page Main Content Area */
+    .app-main {
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+      background-color: var(--bg-primary);
+    }
+
+    .page-header {
+      margin-bottom: 25px;
+    }
+
+    .page-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Component Layouts */
+    .grid-layout {
+      display: grid;
+      grid-template-columns: repeat(12, 1-fraction);
+      gap: 20px;
+    }
+
+    .component-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .component-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 15px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 8px;
+    }
+
+    /* component types styles */
+    /* Form */
+    .runtime-form {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 10px;
+      border-radius: 6px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Table */
+    .table-container {
+      overflow-x: auto;
+    }
+
+    .runtime-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .runtime-table th {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      padding: 12px;
+      font-weight: 600;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .runtime-table td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .runtime-table tr:hover td {
+      background: rgba(31, 45, 68, 0.3);
+      color: var(--text-primary);
+    }
+
+    /* Stats Card */
+    .stats-card-container {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .stats-value {
+      font-size: 3rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+
+    .stats-label {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    /* Gated Access screen */
+    .gated-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      text-align: center;
+    }
+
+    .gated-icon {
+      font-size: 4rem;
+      margin-bottom: 20px;
+    }
+
+    .gated-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--danger);
+      margin-bottom: 10px;
+    }
+
+    .gated-msg {
+      color: var(--text-secondary);
+      max-width: 450px;
+      margin-bottom: 20px;
+    }
+
+    /* Custom Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 500;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 10000;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success { background-color: var(--success); }
+    .toast.danger { background-color: var(--danger); }
+    .toast.warning { background-color: var(--warning); }
+  </style>
+</head>
+<body>
+
+  <!-- Developer Toolbar for Role / Subscription Emulation -->
+  <div class="dev-toolbar">
+    <div class="dev-title">
+      ⚡ Sandbox Developer Panel
+    </div>
+    <div class="dev-controls">
+      <div class="dev-control-item">
+        <label for="role-select">Testing Role:</label>
+        <select id="role-select" class="dev-select" onchange="changeRole()">
+          <option value="Guest">Guest (Unauthenticated)</option>
+        </select>
+      </div>
+      <div class="dev-control-item">
+        <label for="premium-checkbox">Premium Subscriber:</label>
+        <input type="checkbox" id="premium-checkbox" onchange="changePremium()">
+      </div>
+      <button class="dev-btn danger" onclick="resetDatabase()">Reset SQLite DB</button>
+    </div>
+  </div>
+
+  <!-- Main App Layout -->
+  <div class="app-container">
+    <aside class="app-sidebar">
+      <div class="app-logo" id="app-logo">Loading App...</div>
+      <ul class="nav-list" id="nav-list">
+        <!-- Dynamic Links -->
+      </ul>
+    </aside>
+    <main class="app-main" id="app-main">
+      <!-- Dynamic Content Rendered Here -->
+    </main>
+  </div>
+
+  <!-- Custom Alert Toast -->
+  <div class="toast" id="toast-notify"></div>
+
+  <script>
+    let config = null;
+    let activeRole = localStorage.getItem("sandbox_role") || "Admin";
+    let isPremium = localStorage.getItem("sandbox_premium") === "true";
+
+    // Initialize UI on load
+    window.addEventListener("DOMContentLoaded", async () => {
+      document.getElementById("premium-checkbox").checked = isPremium;
+      await fetchConfig();
+      setupRoleOptions();
+      renderApp();
+    });
+
+    // Hash Router
+    window.addEventListener("hashchange", () => {
+      renderPage();
+    });
+
+    async function fetchConfig() {
+      try {
+        const res = await fetch("/api/active_config");
+        if (res.ok) {
+          config = await res.json();
+          document.getElementById("app-logo").textContent = config.app_name || "Sandbox App";
+        } else {
+          showToast("Error loading active app config from server.", "danger");
+        }
+      } catch (err) {
+        showToast("Server unreachable or config missing.", "danger");
+      }
+    }
+
+    function setupRoleOptions() {
+      const select = document.getElementById("role-select");
+      select.innerHTML = '<option value="Guest">Guest (Unauthenticated)</option>';
+      
+      if (config && config.auth_schema && config.auth_schema.roles) {
+        config.auth_schema.roles.forEach(role => {
+          const opt = document.createElement("option");
+          opt.value = role.name;
+          opt.textContent = role.name;
+          if (role.name === activeRole) opt.selected = true;
+          select.appendChild(opt);
+        });
+      }
+      
+      // Sync UI selection state
+      select.value = activeRole;
+    }
+
+    function changeRole() {
+      activeRole = document.getElementById("role-select").value;
+      localStorage.setItem("sandbox_role", activeRole);
+      showToast(`Switched active role to: ${activeRole}`, "warning");
+      renderApp();
+    }
+
+    function changePremium() {
+      isPremium = document.getElementById("premium-checkbox").checked;
+      localStorage.setItem("sandbox_premium", isPremium);
+      showToast(`Premium subscription set to: ${isPremium}`, "warning");
+      renderApp();
+    }
+
+    async function resetDatabase() {
+      try {
+        const res = await fetch("/api/reset_db", { method: "POST" });
+        if (res.ok) {
+          showToast("SQLite Database reset & re-seeded with mock data!", "success");
+          renderPage(); // Refresh current page views
+        } else {
+          showToast("Failed to reset SQLite Database.", "danger");
+        }
+      } catch (err) {
+        showToast("Error resetting database.", "danger");
+      }
+    }
+
+    function renderApp() {
+      if (!config) {
+        document.getElementById("app-main").innerHTML = `
+          <div class="gated-view">
+            <div class="gated-title">No App Compiled</div>
+            <p class="gated-msg">Please enter a prompt in the compiler dashboard and compile the application first.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Render Sidebar Navigation
+      const navList = document.getElementById("nav-list");
+      navList.innerHTML = "";
+
+      const pages = config.ui_schema.pages || [];
+      pages.forEach((page, idx) => {
+        const li = document.createElement("li");
+        li.className = "nav-item";
+        li.id = `nav-${page.name.toLowerCase()}`;
+        
+        // Default to first page if hash is empty
+        if (!window.location.hash && idx === 0) {
+          window.location.hash = `#${page.route}`;
+        }
+        
+        li.innerHTML = `<a href="#${page.route}">${page.name}</a>`;
+        navList.appendChild(li);
+      });
+
+      renderPage();
+    }
+
+    function renderPage() {
+      if (!config) return;
+
+      const currentHash = window.location.hash.substring(1) || "/";
+      const pages = config.ui_schema.pages || [];
+      const activePage = pages.find(p => p.route === currentHash) || pages[0];
+
+      if (!activePage) {
+        document.getElementById("app-main").innerHTML = `<h2 class="page-title">404 - Page Not Found</h2>`;
+        return;
+      }
+
+      // Highlight Active Nav
+      const navItems = document.querySelectorAll(".nav-item");
+      navItems.forEach(n => n.classList.remove("active"));
+      const activeNav = document.getElementById(`nav-${activePage.name.toLowerCase()}`);
+      if (activeNav) activeNav.classList.add("active");
+
+      // Check Page Auth Gating
+      const allowedRoles = activePage.allowed_roles || [];
+      if (allowedRoles.length > 0 && !allowedRoles.includes(activeRole) && activeRole !== "Admin") {
+        document.getElementById("app-main").innerHTML = `
+          <div class="gated-view">
+            <div class="gated-icon">🔒</div>
+            <div class="gated-title">Access Gated</div>
+            <p class="gated-msg">The page '${activePage.name}' requires roles: <strong>${allowedRoles.join(', ')}</strong>. You are logged in as a <strong>${activeRole}</strong>.</p>
+            <p style="font-size: 0.85rem; color: var(--accent);">Use the Developer Panel at the top to change your Testing Role!</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Render Page Content Header
+      let mainHtml = `
+        <div class="page-header">
+          <h1 class="page-title">${activePage.name}</h1>
+        </div>
+        <div class="grid-layout" id="page-grid"></div>
+      `;
+      document.getElementById("app-main").innerHTML = mainHtml;
+
+      // Render Components on the page
+      const grid = document.getElementById("page-grid");
+      activePage.components.forEach(comp => {
+        const compId = comp.id;
+        
+        // Wrap each component in a card
+        const card = document.createElement("div");
+        card.className = "component-card";
+        // Customize grid col span based on component type
+        if (comp.type === "stats_card") {
+          card.style.gridColumn = "span 4";
+        } else if (comp.type === "chart" || comp.type === "form") {
+          card.style.gridColumn = "span 6";
+        } else {
+          card.style.gridColumn = "span 12";
+        }
+
+        card.innerHTML = `<h3 class="component-title">${comp.title}</h3><div id="comp-body-${compId}">Loading...</div>`;
+        grid.appendChild(card);
+
+        // Fetch / Render the actual component content
+        renderComponent(comp);
+      });
+    }
+
+    function renderComponent(comp) {
+      const container = document.getElementById(`comp-body-${comp.id}`);
+      if (comp.type === "form") {
+        renderForm(comp, container);
+      } else if (comp.type === "table") {
+        renderTable(comp, container);
+      } else if (comp.type === "stats_card") {
+        renderStatsCard(comp, container);
+      } else if (comp.type === "chart") {
+        renderChart(comp, container);
+      } else {
+        container.innerHTML = `<p style="color: var(--text-secondary)">Unsupported element view: ${comp.type}</p>`;
+      }
+    }
+
+    function renderForm(comp, container) {
+      let fieldsHtml = "";
+      const fields = comp.fields || [];
+
+      fields.forEach(field => {
+        const inputId = `form-${comp.id}-${field.name}`;
+        let inputField = "";
+
+        if (field.type === "select") {
+          const opts = (field.options || []).map(o => `<option value="${o}">${o}</option>`).join('');
+          inputField = `<select id="${inputId}" class="form-input" style="width: 100%">${opts}</select>`;
+        } else if (field.type === "checkbox") {
+          inputField = `<input type="checkbox" id="${inputId}" style="align-self: flex-start; width: 20px; height: 20px;">`;
+        } else {
+          inputField = `<input type="${field.type === 'number' ? 'number' : 'text'}" id="${inputId}" class="form-input" ${field.required ? 'required' : ''}>`;
+        }
+
+        fieldsHtml += `
+          <div class="form-group">
+            <label class="form-label" for="${inputId}">${field.label}${field.required ? ' *' : ''}</label>
+            ${inputField}
+          </div>
+        `;
+      });
+
+      container.innerHTML = `
+        <form class="runtime-form" onsubmit="submitForm(event, '${comp.id}')">
+          ${fieldsHtml}
+          <button type="submit" class="dev-btn" style="margin-top: 10px; width: 100%; padding: 10px;">Submit Form</button>
+        </form>
+      `;
+    }
+
+    async function submitForm(e, compId) {
+      e.preventDefault();
+      
+      const page = config.ui_schema.pages.find(p => p.components.some(c => c.id === compId));
+      const comp = page.components.find(c => c.id === compId);
+      const fields = comp.fields || [];
+      const body = {};
+
+      fields.forEach(field => {
+        const inputEl = document.getElementById(`form-${compId}-${field.name}`);
+        if (inputEl.type === "checkbox") {
+          body[field.name] = inputEl.checked ? 1 : 0;
+        } else if (field.type === "number") {
+          body[field.name] = Number(inputEl.value);
+        } else {
+          body[field.name] = inputEl.value;
+        }
+      });
+
+      try {
+        const res = await fetch(`/app${comp.api_endpoint}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Role": activeRole,
+            "X-User-Premium": isPremium ? "true" : "false"
+          },
+          body: JSON.stringify(body)
+        });
+
+        if (res.ok) {
+          showToast("Record successfully created!", "success");
+          // Clear inputs
+          fields.forEach(field => {
+            const inputEl = document.getElementById(`form-${compId}-${field.name}`);
+            if (inputEl.type === "checkbox") inputEl.checked = false;
+            else inputEl.value = "";
+          });
+          
+          // Re-trigger rendering of lists/stats on page
+          renderPage();
+        } else {
+          const errData = await res.json();
+          showToast(`API Response (${res.status}): ${errData.detail || 'Access Denied'}`, "danger");
+        }
+      } catch (err) {
+        showToast("Server network connection failed.", "danger");
+      }
+    }
+
+    async function renderTable(comp, container) {
+      try {
+        const res = await fetch(`/app${comp.api_endpoint}`, {
+          headers: {
+            "X-User-Role": activeRole,
+            "X-User-Premium": isPremium ? "true" : "false"
+          }
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          container.innerHTML = `
+            <div style="color: var(--danger); font-size: 0.85rem; padding: 10px; border: 1px solid var(--danger); border-radius: 6px;">
+              <strong>Access Denied (${res.status}):</strong> ${errData.detail}
+            </div>`;
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          container.innerHTML = `<p style="color: var(--text-secondary); text-align: center; padding: 20px;">No records found in database.</p>`;
+          return;
+        }
+
+        // Generate Columns
+        const columns = comp.columns.length > 0 ? comp.columns : Object.keys(data[0]);
+        let ths = columns.map(col => `<th>${col.toUpperCase().replace('_', ' ')}</th>`).join('');
+        // Add action column
+        ths += `<th>ACTIONS</th>`;
+
+        let trs = "";
+        data.forEach(row => {
+          let tds = columns.map(col => `<td>${row[col] !== undefined ? row[col] : '-'}</td>`).join('');
+          // Add delete action
+          tds += `<td><button class="dev-btn danger" style="padding: 2px 6px; font-size: 0.75rem;" onclick="deleteRecord('${comp.api_endpoint}', '${row.id || row.rowid}')">Delete</button></td>`;
+          trs += `<tr>${tds}</tr>`;
+        });
+
+        container.innerHTML = `
+          <div class="table-container">
+            <table class="runtime-table">
+              <thead><tr>${ths}</tr></thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+        `;
+
+      } catch (err) {
+        container.innerHTML = `<p style="color: var(--danger)">Error querying backend API data.</p>`;
+      }
+    }
+
+    async function deleteRecord(endpoint, id) {
+      if (!confirm("Are you sure you want to delete this record?")) return;
+
+      try {
+        const res = await fetch(`/app${endpoint}/${id}`, {
+          method: "DELETE",
+          headers: {
+            "X-User-Role": activeRole,
+            "X-User-Premium": isPremium ? "true" : "false"
+          }
+        });
+
+        if (res.ok) {
+          showToast("Record successfully deleted!", "success");
+          renderPage();
+        } else {
+          const errData = await res.json();
+          showToast(`Delete Action (${res.status}): ${errData.detail}`, "danger");
+        }
+      } catch (err) {
+        showToast("Error executing deletion endpoint.", "danger");
+      }
+    }
+
+    async function renderStatsCard(comp, container) {
+      try {
+        // Resolve stats endpoint
+        const res = await fetch(`/app${comp.api_endpoint}`, {
+          headers: {
+            "X-User-Role": activeRole,
+            "X-User-Premium": isPremium ? "true" : "false"
+          }
+        });
+
+        if (!res.ok) {
+          container.innerHTML = `<span style="color: var(--danger); font-size: 0.8rem">Gated</span>`;
+          return;
+        }
+
+        const data = await res.json();
+        // Read count value or array length as fallback
+        const val = data.count !== undefined ? data.count : (Array.isArray(data) ? data.length : 0);
+
+        container.innerHTML = `
+          <div class="stats-card-container">
+            <div class="stats-value">${val}</div>
+            <div class="stats-label">${comp.title}</div>
+          </div>
+        `;
+
+      } catch (err) {
+        container.innerHTML = `<div class="stats-value">0</div>`;
+      }
+    }
+
+    async function renderChart(comp, container) {
+      // Create a canvas element
+      const canvasId = `chart-canvas-${comp.id}`;
+      container.innerHTML = `<div style="height: 180px; position: relative;"><canvas id="${canvasId}"></canvas></div>`;
+
+      try {
+        const res = await fetch(`/app${comp.api_endpoint}`, {
+          headers: {
+            "X-User-Role": activeRole,
+            "X-User-Premium": isPremium ? "true" : "false"
+          }
+        });
+
+        if (!res.ok) {
+          container.innerHTML = `<div style="color: var(--danger); text-align:center; padding-top: 40px; font-size: 0.8rem">Gated Analytics View</div>`;
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          container.innerHTML = `<p style="color: var(--text-secondary); text-align:center; padding-top: 40px;">No aggregate data available</p>`;
+          return;
+        }
+
+        // Draw dynamic chart using Chart.js
+        const labels = data.map((item, idx) => item.username || item.first_name || item.name || `Record ${idx+1}`);
+        const values = data.map((item, idx) => Number(item.id || item.count || idx + 5));
+
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        new Chart(ctx, {
+          type: comp.chart_type || 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: comp.title,
+              data: values,
+              backgroundColor: 'rgba(59, 130, 246, 0.5)',
+              borderColor: '#3b82f6',
+              borderWidth: 1.5,
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { ticks: { color: '#9ca3af' }, grid: { color: '#2d3d5a' } },
+              x: { ticks: { color: '#9ca3af' }, grid: { display: false } }
+            }
+          }
+        });
+
+      } catch (err) {
+        // Fallback simple view
+        container.innerHTML = `<p style="color: var(--text-secondary)">Failed to initialize graphics chart engine.</p>`;
+      }
+    }
+
+    // Toast Messages
+    function showToast(msg, type = "success") {
+      const toast = document.getElementById("toast-notify");
+      toast.className = `toast ${type} show`;
+      toast.textContent = msg;
+      
+      setTimeout(() => {
+        toast.classList.remove("show");
+      }, 4000);
+    }
+  </script>
+</body>
+</html>
